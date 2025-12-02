@@ -1,5 +1,4 @@
-import { Component, DestroyRef, inject, OnInit } from '@angular/core';
-import { interval, map, take } from 'rxjs';
+import { Component, computed, effect, OnInit, signal } from '@angular/core';
 
 @Component({
   selector: 'app-root',
@@ -7,35 +6,29 @@ import { interval, map, take } from 'rxjs';
   templateUrl: './app.component.html',
 })
 export class AppComponent implements OnInit {
-  private destroyRef = inject(DestroyRef);
-  clickCount: number = 0;
-  interval: number = 0;
+  clickCount = signal<number>(0);
+  interval = signal<number>(0);
+  doubleInterval = computed(() => {
+    return this.interval() * 2;
+  });
 
-  constructor() {}
-
-  ngOnInit() {
-    const intervalValue = setInterval(() => {
-      this.interval += 1;
-      if (this.interval === 4) {
-        clearInterval(intervalValue);
-      }
-    }, 1000);
-
-    const subscription = interval(1000)
-      .pipe(
-        map((val) => val * 5),
-        take(5)
-      )
-      .subscribe({
-        next: (val) => console.log(val),
-      });
-    this.destroyRef.onDestroy(() => {
-      subscription.unsubscribe();
+  constructor() {
+    effect(() => {
+      console.log(`CLICK COUNT ${this.clickCount()}`);
     });
   }
 
+  ngOnInit() {
+    const intervalValue = setInterval(() => {
+      this.interval.update((prevInterval) => prevInterval + 1);
+      console.log(`COUNT ${this.interval()}`);
+      if (this.interval() === 4) {
+        clearInterval(intervalValue);
+      }
+    }, 1000);
+  }
+
   onClick() {
-    this.clickCount += 1;
-    console.log(`BUTTON CLICKED ${this.clickCount} times`);
+    this.clickCount.update((prevCount) => prevCount + 1);
   }
 }
