@@ -1,6 +1,14 @@
-import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
-import { toObservable } from '@angular/core/rxjs-interop';
-import { interval, map, take } from 'rxjs';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  OnInit,
+  signal,
+} from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { interval, map, Observable } from 'rxjs';
 
 @Component({
   selector: 'app-root',
@@ -9,33 +17,62 @@ import { interval, map, take } from 'rxjs';
 })
 export class AppComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
-
   clickCount = signal<number>(0);
-  interval = signal<number>(0);
+  // interval = signal<number>(0);
+  private clickCountObservable = toObservable(this.clickCount);
 
-  clickCountObservable$ = toObservable(this.clickCount);
+  private interval = interval(1000);
+  private intervalSignal = toSignal(this.interval, { initialValue: 0 });
+  doubleInterval = computed(() => this.intervalSignal() * 2);
 
-  constructor() {}
+  customObservable$ = new Observable((subscriber) => {
+    let count = 1;
+    const interval = setInterval(() => {
+      if (count > 3) {
+        clearInterval(interval);
+        subscriber.complete();
+        subscriber.error();
+        return;
+      }
+      console.log('EMITTING NEW VALUE');
+      subscriber.next({ message: 'NEW VALUE' });
+      count++;
+    }, 2000);
+  });
+
+  constructor() {
+    // effect(() => {
+    //   // console.log(`Button clicked ${this.clickCount()} times`);
+    //   console.log(`Count ${this.doubleInterval()}`);
+    // });
+  }
 
   ngOnInit() {
-    const subscription = interval(1000)
-      .pipe(
-        map((val) => val * 2),
-        take(5)
-      )
-      .subscribe({
-        next: (val) => {
-          this.interval.set(val);
-          console.log(val);
-        },
-        complete: () => console.log('INTERVAL COMPLETED'),
-      });
+    // setInterval(() => {
+    //   this.interval.update((prevCount) => prevCount + 1);
+    // }, 1000);
+    // const subscription = interval(1000)
+    //   .pipe(map((val) => val * 5))
+    //   .subscribe({
+    //     next: (val) => console.log(val),
+    //   });
+    // this.destroyRef.onDestroy(() => {
+    //   subscription.unsubscribe();
+    // });
 
-    this.clickCountObservable$.subscribe({
-      next: (val) => console.log(`BUTTON CLICKED ${val} times`),
+    const subscription = this.clickCountObservable.subscribe({
+      next: (val) => console.log(`Button clicked ${val} times`),
     });
 
-    this.destroyRef.onDestroy(() => subscription.unsubscribe());
+    this.customObservable$.subscribe({
+      next: (val) => console.log(val),
+      complete: () => console.log('ITERATION COMPLETED'),
+      error: () => console.log('ERROR'),
+    });
+
+    this.destroyRef.onDestroy(() => {
+      subscription.unsubscribe();
+    });
   }
 
   onClick() {
